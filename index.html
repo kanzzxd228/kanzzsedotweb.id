@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>kanzzsedotweb.id</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#000;--bg:#b8a9ff;--card:#fff;--lime:#c6ff3d;--pink:#ff6fb5;--yellow:#ffdc2e}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;padding:24px 16px}
+main{max-width:760px;margin:auto;display:grid;gap:24px}
+h1{font:clamp(2.6rem,11vw,5rem)/.95 'Archivo Black',Impact,sans-serif}
+.box{background:var(--card);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:20px;min-width:0}
+form{background:var(--yellow)}
+label{display:block;font-weight:700;margin-bottom:8px}
+input{width:100%;font:inherit;padding:14px;border:4px solid var(--ink);background:#fff;color:#000}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+button{font:700 1rem 'Space Grotesk',sans-serif;padding:12px 20px;border:4px solid var(--ink);background:var(--lime);color:#000;box-shadow:4px 4px 0 var(--ink);cursor:pointer}
+button.alt{background:var(--pink)}
+button:active{transform:translate(4px,4px);box-shadow:none}
+button:disabled{opacity:.6;cursor:wait}
+input:focus-visible,button:focus-visible{outline:4px dashed var(--ink);outline-offset:3px}
+#status{font-weight:700;overflow-wrap:anywhere;margin-bottom:12px}
+#status.err{background:var(--pink);border:3px solid var(--ink);padding:8px}
+pre{background:#000;color:var(--lime);padding:16px;overflow:auto;max-height:420px;white-space:pre-wrap;overflow-wrap:anywhere}
+#out img,#out video{max-width:100%;border:4px solid var(--ink)}
+#out audio{width:100%}
+</style>
+</head>
+<body>
+<main>
+  <h1>KANZZ<br>SEDOT<br>WEB.ID</h1>
+
+  <form class="box" id="form">
+    <label for="url">Tempel URL yang mau diambil</label>
+    <input id="url" type="url" required placeholder="https://jsonplaceholder.typicode.com/todos/1">
+    <div class="row">
+      <button id="go">Ambil data</button>
+      <button type="button" class="alt" id="example">Pakai contoh</button>
+    </div>
+  </form>
+
+  <section class="box">
+    <p id="status" role="status">Belum ada data. Tempel URL dulu bre.</p>
+    <div id="out"></div>
+    <div class="row">
+      <button type="button" id="copy" hidden>Salin teks</button>
+      <button type="button" id="save" hidden>Download file</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let objectUrl, text = '';
+
+$('example').onclick = () => {
+  $('url').value = 'https://jsonplaceholder.typicode.com/todos/1';
+  $('form').requestSubmit();
+};
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const status = $('status');
+  $('go').disabled = true;
+  $('out').replaceChildren();
+  $('copy').hidden = $('save').hidden = true;
+  status.className = '';
+  status.textContent = 'Lagi diambil...';
+  try {
+    const res = await fetch('/api/proxy?url=' + encodeURIComponent($('url').value));
+    const blob = await res.blob();
+    const type = blob.type || 'tidak diketahui';
+    status.textContent = `Status ${res.status} | ${type} | ${(blob.size / 1024).toFixed(1)} KB`;
+    if (!res.ok) status.className = 'err';
+
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(blob);
+
+    const media = /^(image|video|audio)\//.exec(type);
+    if (media) {
+      const el = document.createElement(media[1] === 'image' ? 'img' : media[1]);
+      el.src = objectUrl;
+      el.controls = true;
+      el.alt = 'Pratinjau hasil';
+      $('out').append(el);
+    } else if (/text|json|xml|javascript/.test(type)) {
+      text = await blob.text();
+      if (type.includes('json')) {
+        try { text = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+      }
+      const pre = document.createElement('pre');
+      pre.textContent = text; // HTML ditampilkan sebagai teks, tidak dijalankan
+      $('out').append(pre);
+      $('copy').hidden = false;
+    }
+    $('save').hidden = false;
+  } catch {
+    status.className = 'err';
+    status.textContent = 'Gagal ambil data. Cek URL-nya dan pastikan /api/proxy sudah jalan.';
+  } finally {
+    $('go').disabled = false;
+  }
+};
+
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copy').textContent = 'Tersalin';
+    setTimeout(() => $('copy').textContent = 'Salin teks', 1500);
+  } catch {
+    $('status').textContent = 'Gagal menyalin. Blok teksnya manual ya.';
+  }
+};
+
+$('save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = 'hasil';
+  a.click();
+};
+</script>
+</body>
+</html>
